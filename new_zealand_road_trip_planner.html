@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Zealand South Island Road Trip Planner 2027</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet 1.9.4 CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <!-- Leaflet 1.9.4 JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- SheetJS for Multi-Tab Google Sheets / Excel (.xlsx) Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            900: '#134e4a',
+                        },
+                        coral: {
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        #map { width: 100%; height: 100%; min-height: 500px; z-index: 1; }
+        
+        /* Custom Marker Styles */
+        .hotel-marker-pin {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #f43f5e, #be123c);
+            color: white;
+            font-weight: 800;
+            font-size: 11px;
+            border-radius: 9999px;
+            box-shadow: 0 4px 12px rgba(244, 63, 94, 0.4), 0 0 0 2px white;
+            border: 2px solid white;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .hotel-marker-pin:hover {
+            transform: scale(1.2);
+            z-index: 1000 !important;
+        }
+
+        .poi-marker-pin {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0d9488, #115e59);
+            color: white;
+            font-weight: 700;
+            font-size: 11px;
+            border-radius: 9999px;
+            box-shadow: 0 4px 12px rgba(13, 148, 136, 0.4), 0 0 0 2px white;
+            border: 2px solid white;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .poi-marker-pin:hover {
+            transform: scale(1.25);
+            z-index: 1000 !important;
+        }
+
+        .drop-pin-cursor {
+            cursor: crosshair !important;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            padding: 4px;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.15), 0 8px 10px -6px rgba(0,0,0,0.1);
+        }
+        .leaflet-popup-content {
+            margin: 12px 14px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body class="h-full bg-slate-900 text-slate-800 antialiased overflow-hidden flex flex-col">
+
+    <!-- TOP NAV / UTILITY BAR -->
+    <header class="bg-slate-900 border-b border-slate-800 text-white px-4 py-3 flex-none flex flex-wrap items-center justify-between gap-3 z-30 shadow-md">
+        <div class="flex items-center space-x-3">
+            <div class="bg-gradient-to-tr from-teal-500 to-emerald-400 p-2.5 rounded-xl shadow-lg shadow-teal-500/20">
+                <i class="fa-solid fa-compass text-slate-900 text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none text-slate-100">
+                    New Zealand South Island Road Trip
+                </h1>
+                <p class="text-xs text-teal-400 font-medium mt-1">
+                    William & Elise • Jan 25 – Feb 5, 2027
+                </p>
+            </div>
+        </div>
+
+        <!-- TRIP METRICS BADGES -->
+        <div class="hidden lg:flex items-center space-x-4 text-xs font-semibold">
+            <div class="bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 flex items-center space-x-2">
+                <i class="fa-solid fa-bed text-coral-500"></i>
+                <span class="text-slate-300"><span id="metricStays" class="text-white font-bold">0</span> Stays</span>
+            </div>
+            <div class="bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 flex items-center space-x-2">
+                <i class="fa-solid fa-camera text-teal-400"></i>
+                <span class="text-slate-300"><span id="metricPois" class="text-white font-bold">0</span> Attractions</span>
+            </div>
+            <div class="bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 flex items-center space-x-2">
+                <i class="fa-solid fa-route text-amber-400"></i>
+                <span class="text-slate-300"><span id="metricDistance" class="text-white font-bold">0 km</span> Total Driving</span>
+            </div>
+            <div class="bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 flex items-center space-x-2">
+                <i class="fa-solid fa-clock text-sky-400"></i>
+                <span class="text-slate-300"><span id="metricTime" class="text-white font-bold">0h 0m</span> Total Time</span>
+            </div>
+        </div>
+
+        <!-- UTILITY ACTIONS -->
+        <div class="flex items-center space-x-2">
+            <button id="btnDropPinToggle" onclick="toggleDropPinMode()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-location-crosshairs text-teal-400"></i>
+                <span class="hidden sm:inline">Drop Pin</span>
+            </button>
+            <button onclick="fitMapBounds()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-expand text-sky-400"></i>
+                <span class="hidden sm:inline">Fit All Pins</span>
+            </button>
+            <button onclick="openSaveImportModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5" title="Save or Import Full Itinerary">
+                <i class="fa-solid fa-floppy-disk text-amber-400"></i>
+                <span class="hidden sm:inline">Save / Import</span>
+            </button>
+            <button onclick="openGoogleSheetsModal()" class="bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-600 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 shadow-sm" title="Export 2-Tab Spreadsheet for Google Sheets">
+                <i class="fa-solid fa-table text-emerald-200"></i>
+                <span class="hidden sm:inline">Google Sheets</span>
+            </button>
+            <button onclick="resetTripData()" class="bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 border border-slate-700 hover:border-rose-700 px-2.5 py-1.5 rounded-lg text-xs transition" title="Reset Default Trip">
+                <i class="fa-solid fa-rotate-left"></i>
+            </button>
+            
+            <!-- Mobile Sidebar Toggle -->
+            <button onclick="toggleMobileSidebar()" class="md:hidden bg-teal-600 text-white p-2 rounded-lg text-xs">
+                <i class="fa-solid fa-bars text-base"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <div class="flex-1 flex relative overflow-hidden">
+        
+        <!-- SIDEBAR CONTAINER -->
+        <aside id="sidebar" class="absolute md:relative inset-y-0 left-0 w-full md:w-[400px] lg:w-[430px] bg-slate-50 border-r border-slate-200 flex flex-col z-20 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shadow-xl md:shadow-none">
+            
+            <!-- SIDEBAR HEADER / TABS -->
+            <div class="bg-white border-b border-slate-200 p-2 flex-none">
+                <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl font-bold text-xs">
+                    <button id="tabBtnRoute" onclick="switchTab('route')" class="py-2 rounded-lg transition text-slate-700 bg-white shadow-sm flex items-center justify-center space-x-1">
+                        <i class="fa-solid fa-bed text-coral-500"></i>
+                        <span>Route & Stays</span>
+                    </button>
+                    <button id="tabBtnPois" onclick="switchTab('pois')" class="py-2 rounded-lg transition text-slate-500 hover:text-slate-800 flex items-center justify-center space-x-1">
+                        <i class="fa-solid fa-camera text-teal-600"></i>
+                        <span>Stuff to Do</span>
+                    </button>
+                    <button id="tabBtnAdd" onclick="switchTab('add')" class="py-2 rounded-lg transition text-slate-500 hover:text-slate-800 flex items-center justify-center space-x-1">
+                        <i class="fa-solid fa-circle-plus text-emerald-600"></i>
+                        <span>Add Stop</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB CONTENT AREA -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-4">
+                
+                <!-- TAB 1: ROUTE & STAYS -->
+                <div id="tabContentRoute" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            Road Trip Sequence (<span id="routeStaysCount">0</span> stops)
+                        </h2>
+                        <span class="text-[11px] text-slate-400">Reorder with arrows</span>
+                    </div>
+                    <div id="staysList" class="space-y-3">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- TAB 2: STUFF TO DO (POIs) -->
+                <div id="tabContentPois" class="hidden space-y-3">
+                    <!-- POI Controls & Filter -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                Points of Interest (<span id="poiCount">0</span> items)
+                            </h2>
+                            <button onclick="toggleAllPoisVisibility()" class="text-xs text-teal-600 font-semibold hover:underline">
+                                Toggle All
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input type="text" id="poiSearchInput" oninput="renderPoisList()" placeholder="Filter attractions by name or region..." class="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div id="poisList" class="space-y-2">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- TAB 3: ADD DESTINATION -->
+                <div id="tabContentAdd" class="hidden space-y-5">
+                    
+                    <!-- OPTION A: SEARCH OSM NOMINATIM -->
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-magnifying-glass-location text-teal-600"></i>
+                            <h3 class="font-bold text-sm text-slate-800">1. Search New Zealand Place</h3>
+                        </div>
+                        <p class="text-xs text-slate-500">
+                            Free location search via OpenStreetMap Nominatim.
+                        </p>
+                        <div class="flex space-x-2">
+                            <input type="text" id="nominatimQuery" onkeydown="if(event.key==='Enter'){event.preventDefault();searchNominatim();}" placeholder="e.g. Queenstown Gardens, Lake Wanaka..." class="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <button onclick="searchNominatim()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition">
+                                Search
+                            </button>
+                        </div>
+                        <div id="nominatimResults" class="hidden space-y-1 max-h-40 overflow-y-auto pt-2 border-t border-slate-100">
+                            <!-- Results populate here -->
+                        </div>
+                    </div>
+
+                    <!-- OPTION B: MAP DROP PIN -->
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-map-pin text-rose-500"></i>
+                            <h3 class="font-bold text-sm text-slate-800">2. Drop Pin on Map</h3>
+                        </div>
+                        <p class="text-xs text-slate-500">
+                            Click the button below, then click anywhere directly on the map to pinpoint an exact location.
+                        </p>
+                        <button id="btnDropPinAddTab" onclick="toggleDropPinMode()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-lg text-xs border border-slate-300 transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-location-crosshairs text-rose-500"></i>
+                            <span>Activate Drop-Pin Cursor Mode</span>
+                        </button>
+                    </div>
+
+                    <!-- OPTION C: QUICK ADD FAMOUS DETOURS -->
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-star text-amber-500"></i>
+                            <h3 class="font-bold text-sm text-slate-800">3. Quick-Add Popular NZ Detours</h3>
+                        </div>
+                        <p class="text-xs text-slate-500">One-click add famous South Island landmarks:</p>
+                        <div class="flex flex-wrap gap-1.5" id="quickDetoursContainer">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            
+            <!-- SIDEBAR FOOTER -->
+            <div class="p-3 bg-white border-t border-slate-200 text-center text-[11px] text-slate-400">
+                100% Free & Keyless • Leaflet & OpenStreetMap Data
+            </div>
+        </aside>
+
+        <!-- MAP CONTAINER & FLOATING CONTROLS -->
+        <main class="flex-1 relative h-full">
+            
+            <!-- LEAFLET MAP ELEMENT -->
+            <div id="map"></div>
+
+            <!-- DROP PIN BANNER NOTIFICATION -->
+            <div id="dropPinBanner" class="hidden absolute top-4 left-1/2 transform -translate-x-1/2 bg-rose-600 text-white px-4 py-2 rounded-full shadow-2xl z-20 flex items-center space-x-3 text-xs font-bold animate-bounce">
+                <i class="fa-solid fa-location-crosshairs text-base"></i>
+                <span>Drop-Pin Mode Active! Click anywhere on the map to add a pin.</span>
+                <button onclick="toggleDropPinMode(false)" class="bg-rose-800 hover:bg-rose-900 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] ml-2">✕</button>
+            </div>
+
+            <!-- FLOATING BASEMAP SWITCHER (TOP-RIGHT) -->
+            <div class="absolute top-4 right-4 z-20 bg-white/95 backdrop-blur border border-slate-200 p-1.5 rounded-xl shadow-lg flex items-center space-x-2 text-xs">
+                <span class="font-bold text-slate-600 pl-2 hidden sm:inline"><i class="fa-solid fa-layer-group text-teal-600 mr-1"></i> Basemap:</span>
+                <select id="basemapSelect" onchange="changeBasemap(this.value)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <option value="0" selected>OpenStreetMap Standard (Default)</option>
+                    <option value="1">CartoDB Voyager</option>
+                    <option value="2">Esri World Topo Map</option>
+                    <option value="3">Esri World Imagery (Satellite)</option>
+                </select>
+            </div>
+
+            <!-- FLOATING MAP LEGEND (BOTTOM-LEFT) -->
+            <div class="absolute bottom-5 left-5 z-20 bg-white/95 backdrop-blur border border-slate-200 p-3 rounded-xl shadow-lg text-xs space-y-2 max-w-[200px]">
+                <div class="font-bold text-slate-800 flex items-center justify-between border-b border-slate-100 pb-1">
+                    <span>Map Layers</span>
+                    <i class="fa-solid fa-sliders text-slate-400"></i>
+                </div>
+                <label class="flex items-center space-x-2 cursor-pointer select-none">
+                    <input type="checkbox" id="chkShowHotels" checked onchange="toggleLayerGroup('hotels')" class="rounded text-teal-600 focus:ring-teal-500">
+                    <span class="inline-block w-3 h-3 rounded-full bg-rose-500"></span>
+                    <span class="text-slate-700 font-medium">Stays & Airports</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer select-none">
+                    <input type="checkbox" id="chkShowPois" checked onchange="toggleLayerGroup('pois')" class="rounded text-teal-600 focus:ring-teal-500">
+                    <span class="inline-block w-3 h-3 rounded-full bg-teal-600"></span>
+                    <span class="text-slate-700 font-medium">Stuff to Do (POIs)</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer select-none">
+                    <input type="checkbox" id="chkShowRoute" checked onchange="toggleLayerGroup('route')" class="rounded text-teal-600 focus:ring-teal-500">
+                    <span class="inline-block w-6 h-1 rounded bg-teal-500 border border-teal-700"></span>
+                    <span class="text-slate-700 font-medium">Driving Route Line</span>
+                </label>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- MODAL FOR DROPPING PIN -->
+    <div id="addPinModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-base text-slate-800 flex items-center space-x-2">
+                    <i class="fa-solid fa-map-pin text-rose-500"></i>
+                    <span>Add Pin Details</span>
+                </h3>
+                <button onclick="closeAddPinModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <form id="addPinForm" onsubmit="handleModalSubmit(event)" class="space-y-3">
+                <input type="hidden" id="modalLat">
+                <input type="hidden" id="modalLng">
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Pin Category</label>
+                    <select id="modalCategory" onchange="updateModalCategoryFields()" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-teal-500">
+                        <option value="stay">Hotel / Airbnb / Stay (Added to Road Trip Sequence)</option>
+                        <option value="poi">Stuff to Do / Attraction</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Location Name</label>
+                    <input type="text" id="modalName" required placeholder="e.g. Franz Josef Alpine Lodge" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-teal-500">
+                </div>
+
+                <div id="modalDatesContainer">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Dates / Booking Info</label>
+                    <input type="text" id="modalDates" placeholder="e.g. Jan 30 – Feb 1" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-teal-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Address or Description</label>
+                    <textarea id="modalDesc" rows="2" placeholder="e.g. Scenic mountain lodge with fireplace..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-teal-500"></textarea>
+                </div>
+
+                <div class="flex space-x-2 pt-2">
+                    <button type="button" onclick="closeAddPinModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs transition">
+                        Cancel
+                    </button>
+                    <button type="submit" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 rounded-xl text-xs transition shadow-md shadow-teal-600/30">
+                        Add to Map
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- UNDO TOAST NOTIFICATION -->
+    <div id="undoToast" class="hidden fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center space-x-4 text-xs">
+        <div class="flex items-center space-x-2">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-teal-400"></i>
+            <span id="toastMessage">Pin updated</span>
+        </div>
+        <button id="toastUndoBtn" onclick="undoLastDelete()" class="hidden bg-teal-500 hover:bg-teal-600 text-slate-950 font-bold px-3 py-1 rounded-lg text-xs transition">
+            Undo
+        </button>
+    </div>
+
+    <!-- RESET CONFIRMATION MODAL -->
+    <div id="resetConfirmModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center space-x-2.5 text-slate-800">
+                <div class="bg-rose-100 text-rose-600 w-9 h-9 rounded-xl flex items-center justify-center flex-none">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </div>
+                <h3 class="font-bold text-sm leading-snug">Reset Original Itinerary?</h3>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                This will restore William &amp; Elise's original spreadsheet stays and default points of interest, removing any custom edits.
+            </p>
+            <div class="flex space-x-2 pt-1">
+                <button type="button" onclick="closeResetModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-xl text-xs transition">
+                    Cancel
+                </button>
+                <button type="button" onclick="confirmResetTripData()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 rounded-xl text-xs transition shadow-md shadow-rose-600/30">
+                    Reset Trip
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SAVE & IMPORT FULL ITINERARY MODAL -->
+    <div id="saveImportModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl border border-slate-200 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-base text-slate-800 flex items-center space-x-2">
+                    <i class="fa-solid fa-floppy-disk text-amber-500"></i>
+                    <span>Save &amp; Import Full Itinerary</span>
+                </h3>
+                <button onclick="closeSaveImportModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- SAVE SECTION -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-download text-teal-600"></i>
+                    <h4 class="font-bold text-sm text-slate-800">Save Current Trip File</h4>
+                </div>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    Download a portable <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">.json</code> backup containing all stays, route order, points of interest, and map preferences to re-import anytime or share with Elise.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button onclick="exportItineraryJson()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition shadow-sm flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-file-arrow-down"></i>
+                        <span>Download Trip (.json)</span>
+                    </button>
+                    <button onclick="copyItineraryJson()" class="bg-white hover:bg-slate-100 text-slate-700 font-bold py-2.5 px-3 rounded-xl text-xs border border-slate-300 transition flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-code text-teal-600"></i>
+                        <span>Copy JSON Backup</span>
+                    </button>
+                </div>
+                <button onclick="copyItinerary()" class="w-full bg-white hover:bg-slate-100 text-slate-600 font-semibold py-2 px-3 rounded-xl text-xs border border-slate-200 transition flex items-center justify-center space-x-2">
+                    <i class="fa-solid fa-copy text-slate-400"></i>
+                    <span>Copy Readable Text Summary</span>
+                </button>
+            </div>
+
+            <!-- IMPORT SECTION -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-upload text-indigo-600"></i>
+                    <h4 class="font-bold text-sm text-slate-800">Import Saved Trip</h4>
+                </div>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    Upload a previously saved <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-700">.json</code> itinerary file or paste copied JSON below to load it onto the interactive map.
+                </p>
+
+                <!-- File Upload Dropzone Button -->
+                <label class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs transition shadow-sm flex items-center justify-center space-x-2 cursor-pointer">
+                    <i class="fa-solid fa-file-arrow-up"></i>
+                    <span>Choose Saved Trip File (.json)</span>
+                    <input type="file" id="importJsonFileInput" accept=".json,application/json" onchange="handleImportFile(event)" class="hidden">
+                </label>
+
+                <!-- Paste JSON Fallback -->
+                <div class="space-y-2 pt-1">
+                    <label for="importJsonTextarea" class="block text-[11px] font-bold text-slate-600">Or paste saved JSON directly:</label>
+                    <textarea id="importJsonTextarea" rows="3" placeholder='{"app":"NZ South Island Road Trip Planner","stays":[...],"pois":[...]}' class="w-full bg-white border border-slate-300 rounded-lg p-2 text-[11px] font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+                    <div id="importErrorMsg" class="hidden text-xs text-rose-600 font-semibold bg-rose-50 border border-rose-200 rounded-lg p-2"></div>
+                    <button onclick="importItineraryFromTextarea()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 rounded-xl text-xs transition">
+                        Import Pasted JSON
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXPORT TO GOOGLE SHEETS MODAL -->
+    <div id="googleSheetsModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl border border-slate-200 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-base text-slate-800 flex items-center space-x-2">
+                    <i class="fa-solid fa-table text-emerald-600"></i>
+                    <span>Save to Google Sheets (2 Tabs)</span>
+                </h3>
+                <button onclick="closeGoogleSheetsModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- PREVIEW OF TABS -->
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-3">
+                    <div class="font-bold text-rose-700 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-bed"></i>
+                        <span>Tab 1: Route &amp; Stays</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 mt-1">
+                        Order, Pin Code, Destination, Dates, Address/Notes, Drive Distance, Est. Drive Time &amp; Maps Link.
+                    </p>
+                </div>
+                <div class="bg-teal-50 border border-teal-200 rounded-xl p-3">
+                    <div class="font-bold text-teal-700 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-camera"></i>
+                        <span>Tab 2: Stuff to Do</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 mt-1">
+                        Pin #, Attraction Name, Description, Nearest Stay, Map Visibility, Coordinates &amp; Maps Link.
+                    </p>
+                </div>
+            </div>
+
+            <!-- OPTION 1: DOWNLOAD MULTI-TAB WORKBOOK -->
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-3">
+                <div class="flex items-center space-x-2">
+                    <span class="bg-emerald-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">RECOMMENDED</span>
+                    <h4 class="font-bold text-sm text-slate-800">Download 2-Tab Workbook for Google Sheets</h4>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Generates a single spreadsheet file with both tabs pre-formatted. Open Google Sheets and choose <strong>File &rarr; Import &rarr; Upload</strong> to load both tabs automatically.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button onclick="exportToGoogleSheetsXlsx()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition shadow-md shadow-emerald-600/20 flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Download 2-Tab Workbook (.xlsx)</span>
+                    </button>
+                    <a href="https://sheets.new" target="_blank" rel="noopener" class="bg-white hover:bg-emerald-50 text-emerald-700 font-bold py-2.5 px-3 rounded-xl text-xs border border-emerald-300 transition flex items-center justify-center space-x-1.5">
+                        <span>Open sheets.new</span>
+                        <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- OPTION 2: DIRECT COPY-PASTE PER TAB -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-paste text-slate-600"></i>
+                    <h4 class="font-bold text-sm text-slate-800">Or Copy &amp; Paste Directly into Existing Tabs</h4>
+                </div>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    Already have your Google Sheet open? Click a button below, select cell <strong>A1</strong> in your sheet tab, and press <strong>Ctrl+V / Cmd+V</strong>—columns split automatically.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button onclick="copySheetTabTSV('stays')" class="bg-white hover:bg-rose-50 text-slate-800 font-bold py-2.5 px-3 rounded-xl text-xs border border-slate-300 hover:border-rose-300 transition flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-copy text-rose-500"></i>
+                        <span>Copy Tab 1 (Route &amp; Stays)</span>
+                    </button>
+                    <button onclick="copySheetTabTSV('pois')" class="bg-white hover:bg-teal-50 text-slate-800 font-bold py-2.5 px-3 rounded-xl text-xs border border-slate-300 hover:border-teal-300 transition flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-copy text-teal-600"></i>
+                        <span>Copy Tab 2 (Stuff to Do)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APPLICATION LOGIC -->
+    <script>
+        // --- 1. DEFAULT DATA (William & Elise: Jan 25 – Feb 5, 2027) ---
+        const DEFAULT_STAYS = [
+            { id: 'stay-0', code: 'Airport In', name: 'Christchurch Airport (Flight In)', dates: 'Jan 25, 2027', desc: 'American Airlines arrival', lat: -43.4894, lng: 172.5322, isAirport: true },
+            { id: 'stay-1', code: 'H1', name: 'Hotel Montreal', dates: 'Jan 25–26', desc: '363 Montreal St, Christchurch • American Express Travel', lat: -43.5261, lng: 172.6303 },
+            { id: 'stay-2', code: 'H2', name: 'The Huts At Lakes Edge', dates: 'Jan 26–28', desc: '2 Lakeside Dr, Lake Tekapo • American Express Travel', lat: -44.0008, lng: 170.4645 },
+            { id: 'stay-3', code: 'H3', name: 'Home in Wanaka Airbnb', dates: 'Jan 28–30', desc: '691 Aubrey Rd, Wanaka • Airbnb', lat: -44.6795, lng: 169.1658 },
+            { id: 'stay-4', code: 'H4', name: 'Kawarau Falls Airbnb', dates: 'Jan 30–Feb 1', desc: '229 Peninsula Rd, Kawarau Falls • Airbnb', lat: -45.0296, lng: 168.7126 },
+            { id: 'stay-5', code: 'H5', name: 'Legacy Te Waonui Hotel', dates: 'Feb 1–2', desc: '3 Wallace St, Franz Josef Glacier • American Express Travel', lat: -43.3850, lng: 170.1827 },
+            { id: 'stay-6', code: 'H6', name: 'Franz Josef Glacier Airbnb', dates: 'Feb 2–4', desc: '17 Highlander Dr, Franz Josef Glacier • Airbnb', lat: -43.3658, lng: 170.2066 },
+            { id: 'stay-7', code: 'H7', name: 'Christchurch Airbnb', dates: 'Feb 4–5', desc: '75 Aynsley Terrace, Christchurch • Airbnb', lat: -43.5611, lng: 172.6655 },
+            { id: 'stay-8', code: 'Airport Out', name: 'Christchurch Airport (Flight Home)', dates: 'Feb 5, 2027', desc: 'American Airlines departure', lat: -43.4894, lng: 172.5322, isAirport: true }
+        ];
+
+        const DEFAULT_POIS = [
+            { id: 'poi-1', num: 1, name: 'Christchurch Botanic Gardens', desc: 'Riverside paths & conservatories near Hotel Montreal.', lat: -43.5304, lng: 172.6203, active: true },
+            { id: 'poi-2', num: 2, name: 'Christchurch Tram', desc: 'Narrated hop-on, hop-off vintage tram loop.', lat: -43.5311, lng: 172.6365, active: true },
+            { id: 'poi-3', num: 3, name: 'Christchurch Gondola', desc: 'Port Hills cable car views near Feb 4 Airbnb.', lat: -43.5829, lng: 172.7076, active: true },
+            { id: 'poi-4', num: 4, name: 'International Antarctic Centre', desc: 'Penguins, huskies & simulated storm room by airport.', lat: -43.4892, lng: 172.5469, active: true },
+            { id: 'poi-5', num: 5, name: 'The Church of the Good Shepherd', desc: 'Iconic lakeside stone church & stargazing spot.', lat: -44.0033, lng: 170.4824, active: true },
+            { id: 'poi-6', num: 6, name: 'Tekapo Springs & Stargazing', desc: 'Thermal hot pools & night-sky sessions on Lakeside Dr.', lat: -44.0029, lng: 170.4611, active: true },
+            { id: 'poi-7', num: 7, name: 'Dark Sky Project', desc: 'Guided observatory & telescope astronomy tours.', lat: -44.0044, lng: 170.4789, active: true },
+            { id: 'poi-8', num: 8, name: 'Wānaka Tree', desc: 'Iconic solitary willow tree in Lake Wānaka.', lat: -44.6991, lng: 169.1180, active: true },
+            { id: 'poi-9', num: 9, name: 'Mount Aspiring National Park', desc: 'Glaciers, alpine hikes & LOTR filming valleys.', lat: -44.4960, lng: 168.7320, active: true },
+            { id: 'poi-10', num: 10, name: 'Wildwire Wanaka', desc: 'Guided waterfall via ferrata climb up Twin Falls.', lat: -44.5784, lng: 168.9327, active: true },
+            { id: 'poi-11', num: 11, name: 'Wānaka Lavender Farm', desc: 'Peak summer blooms, alpacas & local honey.', lat: -44.6987, lng: 169.1764, active: true },
+            { id: 'poi-12', num: 12, name: 'Puzzling World', desc: 'Multi-level outdoor maze & optical illusion rooms.', lat: -44.6970, lng: 169.1620, active: true },
+            { id: 'poi-13', num: 13, name: 'Skyline Queenstown & Luge', desc: 'Summit gondola & downhill luge tracks over Lake Wakatipu.', lat: -45.0265, lng: 168.6531, active: true },
+            { id: 'poi-14', num: 14, name: 'RealNZ TSS Earnslaw Cruise', desc: '1912 coal-fired vintage steamship cruise.', lat: -45.0332, lng: 168.6584, active: true },
+            { id: 'poi-15', num: 15, name: 'Kawarau Gorge Bridge & AJ Hackett Bungy', desc: 'Historic 1880 bridge & birthplace of bungy jumping.', lat: -45.0086, lng: 168.8998, active: true },
+            { id: 'poi-16', num: 16, name: 'Shotover Canyon Swing', desc: 'Giant canyon swing over the Shotover River.', lat: -44.9746, lng: 168.6728, active: true },
+            { id: 'poi-17', num: 17, name: 'Franz Josef Glacier Heli-Hike & Valley Walk', desc: 'Blue ice caves heli-hike & DOC valley walk.', lat: -43.4287, lng: 170.1714, active: true },
+            { id: 'poi-18', num: 18, name: 'Westland Tai Poutini National Park', desc: 'Temperate rainforest trails & rugged Tasman coast.', lat: -43.3886, lng: 170.1818, active: true }
+        ];
+
+        const POPULAR_DETOURS = [
+            { name: 'Aoraki / Mt Cook', lat: -43.7343, lng: 170.0962, desc: 'Hooker Valley Track & alpine vistas' },
+            { name: 'Milford Sound', lat: -44.6716, lng: 167.9256, desc: 'Fiordland waterfalls & sheer cliffs' },
+            { name: 'Arrowtown', lat: -44.9427, lng: 168.8357, desc: 'Historic gold mining town & bakeries' },
+            { name: 'Fergburger Queenstown', lat: -45.0317, lng: 168.6596, desc: 'Famous gourmet burgers' },
+            { name: 'Gibbston Valley Winery', lat: -45.0311, lng: 168.9602, desc: 'Central Otago Pinot Noir tastings' },
+            { name: 'Blue Pools (Haast Pass)', lat: -44.1652, lng: 169.2743, desc: 'Crystal clear glacier river pools' },
+            { name: 'Lake Matheson', lat: -43.4385, lng: 169.9628, desc: 'Reflections of Aoraki / Mt Cook' },
+            { name: 'Hokitika Gorge', lat: -42.9234, lng: 171.0205, desc: 'Vibrant turquoise waters & swingbridge' },
+            { name: 'Arthur’s Pass', lat: -42.9416, lng: 171.5583, desc: 'Devil’s Punchbowl waterfall & mountain pass' },
+            { name: 'Castle Hill', lat: -43.2274, lng: 171.7148, desc: 'Kura Tāwhiti giant limestone boulders' },
+            { name: 'Roys Peak Track', lat: -44.6953, lng: 169.0505, desc: 'Panoramic Lake Wanaka views' },
+            { name: 'Lake Pukaki Viewpoint', lat: -44.1798, lng: 170.1583, desc: 'Glacial turquoise lake outlook' }
+        ];
+
+        // --- 2. BASEMAP TILE PROVIDERS (100% FREE & KEYLESS) ---
+        const TILE_PROVIDERS = [
+            {
+                name: 'OpenStreetMap Standard',
+                url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19
+            },
+            {
+                name: 'CartoDB Voyager',
+                url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+                subdomains: 'abcd',
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                maxZoom: 19
+            },
+            {
+                name: 'Esri World Topo Map',
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+                attribution: 'Tiles &copy; Esri',
+                maxZoom: 18
+            },
+            {
+                name: 'Esri World Imagery (Satellite)',
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                attribution: 'Tiles &copy; Esri',
+                maxZoom: 18
+            }
+        ];
+
+        // --- 3. GLOBAL STATE ---
+        let map = null;
+        let currentTileLayer = null;
+        let currentBasemapIndex = 0;
+        let tileErrorCount = 0;
+
+        let staysData = [];
+        let poisData = [];
+        
+        let hotelMarkersLayerGroup = null;
+        let poiMarkersLayerGroup = null;
+        let routePolylineLayerGroup = null;
+
+        let isDropPinMode = false;
+        let lastDeletedItem = null;
+        let toastTimer = null;
+        let lastNominatimResults = [];
+        let routeLegMetrics = [];
+        // --- 4. INIT APP ---
+        window.onload = function() {
+            try {
+                loadStateFromStorage();
+                initMap();
+                renderAll();
+                renderQuickDetours();
+                setTimeout(() => fitMapBounds(), 350);
+            } catch (err) {
+                console.error('Initialization error:', err);
+                showToast('Error loading map data. Please try refreshing.');
+            }
+        };
+
+        // --- 5. MAP INITIALIZATION & FALLBACK TILE SYSTEM ---
+        function initMap() {
+            // Initial center on NZ South Island
+            map = L.map('map', {
+                center: [-44.15, 170.3],
+                zoom: 7,
+                zoomControl: true
+            });
+
+            // Initialize Layer Groups
+            hotelMarkersLayerGroup = L.layerGroup().addTo(map);
+            poiMarkersLayerGroup = L.layerGroup().addTo(map);
+            routePolylineLayerGroup = L.layerGroup().addTo(map);
+
+            // Set up tile layer with automatic fallback
+            applyBasemap(0);
+
+            // Handle Map Click (Drop Pin)
+            map.on('click', function(e) {
+                if (isDropPinMode) {
+                    openAddPinModal(e.latlng.lat, e.latlng.lng);
+                    toggleDropPinMode(false);
+                }
+            });
+
+            // Resize invalidate
+            setTimeout(() => { map.invalidateSize(); }, 300);
+            window.addEventListener('resize', () => { map.invalidateSize(); });
+        }
+
+        function applyBasemap(index) {
+            currentBasemapIndex = index;
+            const provider = TILE_PROVIDERS[index];
+            
+            if (currentTileLayer) {
+                map.removeLayer(currentTileLayer);
+            }
+
+            tileErrorCount = 0;
+            currentTileLayer = L.tileLayer(provider.url, {
+                subdomains: provider.subdomains || 'abc',
+                attribution: provider.attribution,
+                maxZoom: provider.maxZoom
+            });
+
+            // Automatic tile error fallback logic
+            currentTileLayer.on('tileerror', function() {
+                tileErrorCount++;
+                if (tileErrorCount > 4 && currentBasemapIndex < TILE_PROVIDERS.length - 1) {
+                    console.warn(`Basemap tile failures detected on ${provider.name}. Falling back to next basemap.`);
+                    tileErrorCount = 0;
+                    const nextIndex = currentBasemapIndex + 1;
+                    document.getElementById('basemapSelect').value = nextIndex;
+                    applyBasemap(nextIndex);
+                }
+            });
+
+            currentTileLayer.addTo(map);
+        }
+
+        function changeBasemap(indexStr) {
+            applyBasemap(parseInt(indexStr, 10));
+        }
+
+        // --- 6. STATE & LOCALSTORAGE PERSISTENCE ---
+        function loadStateFromStorage() {
+            try {
+                const savedStays = localStorage.getItem('nz_roadtrip_stays_2027');
+                const savedPois = localStorage.getItem('nz_roadtrip_pois_2027');
+                
+                staysData = savedStays ? JSON.parse(savedStays) : JSON.parse(JSON.stringify(DEFAULT_STAYS));
+                poisData = savedPois ? JSON.parse(savedPois) : JSON.parse(JSON.stringify(DEFAULT_POIS));
+            } catch (e) {
+                console.error('Failed loading state from LocalStorage:', e);
+                staysData = JSON.parse(JSON.stringify(DEFAULT_STAYS));
+                poisData = JSON.parse(JSON.stringify(DEFAULT_POIS));
+            }
+        }
+
+        function saveStateToStorage() {
+            try {
+                localStorage.setItem('nz_roadtrip_stays_2027', JSON.stringify(staysData));
+                localStorage.setItem('nz_roadtrip_pois_2027', JSON.stringify(poisData));
+            } catch (e) {
+                console.error('Failed saving state to LocalStorage:', e);
+            }
+        }
+
+        function resetTripData() {
+            document.getElementById('resetConfirmModal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            document.getElementById('resetConfirmModal').classList.add('hidden');
+        }
+
+        function confirmResetTripData() {
+            closeResetModal();
+            staysData = JSON.parse(JSON.stringify(DEFAULT_STAYS));
+            poisData = JSON.parse(JSON.stringify(DEFAULT_POIS));
+            lastDeletedItem = null;
+            saveStateToStorage();
+            renderAll();
+            fitMapBounds();
+            showToast("Trip itinerary reset to defaults!");
+        }
+
+        // --- 7. RENDERING LOGIC ---
+        function renderAll() {
+            recalculateCodes();
+            renderStaysSidebar();
+            renderPoisList();
+            renderMapMarkers();
+            fetchAndRenderRoute();
+            updateTopMetrics();
+            saveStateToStorage();
+        }
+
+        function recalculateCodes() {
+            let hotelCounter = 1;
+            staysData.forEach((stay) => {
+                if (stay.isAirport) {
+                    if (!stay.code || (!stay.code.includes('Airport In') && !stay.code.includes('Airport Out'))) {
+                        stay.code = 'Airport';
+                    }
+                } else {
+                    stay.code = `H${hotelCounter++}`;
+                }
+            });
+            poisData.forEach((poi, idx) => {
+                poi.num = idx + 1;
+            });
+        }
+
+        // Render Stays List in Sidebar
+        function renderStaysSidebar() {
+            const container = document.getElementById('staysList');
+            document.getElementById('routeStaysCount').textContent = staysData.length;
+
+            if (staysData.length === 0) {
+                container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 bg-white rounded-xl border border-slate-200">No stays added yet.</div>`;
+                return;
+            }
+
+            let html = '';
+            for (let i = 0; i < staysData.length; i++) {
+                const stay = staysData[i];
+                const isFirst = i === 0;
+                const isLast = i === staysData.length - 1;
+
+                html += `
+                    <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-start justify-between">
+                            <div class="flex items-start space-x-2.5">
+                                <span class="flex-none ${stay.isAirport ? 'bg-slate-700' : 'bg-rose-500'} text-white font-extrabold text-[11px] px-2 py-1 rounded-md shadow-sm">
+                                    ${stay.isAirport ? '<i class="fa-solid fa-plane"></i>' : stay.code}
+                                </span>
+                                <div>
+                                    <h3 class="font-bold text-xs text-slate-800 leading-tight">${escapeHtml(stay.name)}</h3>
+                                    <p class="text-[11px] font-semibold text-rose-600 mt-0.5">${escapeHtml(stay.dates || 'No date set')}</p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(stay.desc || '')}</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center space-x-1 flex-none ml-2">
+                                <button onclick="flyToLocation(${stay.lat}, ${stay.lng})" class="text-slate-400 hover:text-teal-600 p-1" title="View on map">
+                                    <i class="fa-solid fa-location-dot"></i>
+                                </button>
+                                <button onclick="moveStay(${i}, -1)" ${isFirst ? 'disabled class="text-slate-200 p-1"' : 'class="text-slate-400 hover:text-slate-700 p-1"'} title="Move Up">
+                                    <i class="fa-solid fa-chevron-up"></i>
+                                </button>
+                                <button onclick="moveStay(${i}, 1)" ${isLast ? 'disabled class="text-slate-200 p-1"' : 'class="text-slate-400 hover:text-slate-700 p-1"'} title="Move Down">
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </button>
+                                <button onclick="deleteStay('${stay.id}')" class="text-slate-300 hover:text-rose-500 p-1" title="Remove Stay">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                // Add Driving Leg Badge between stops
+                if (i < staysData.length - 1) {
+                    const nextStay = staysData[i + 1];
+                    const legId = `leg-info-${i}`;
+                    html += `
+                        <div class="flex items-center justify-center my-1">
+                            <div id="${legId}" class="bg-slate-100 border border-slate-200 text-slate-600 px-3 py-1 rounded-full text-[11px] font-medium flex items-center space-x-2 shadow-2xl">
+                                <i class="fa-solid fa-car text-teal-600"></i>
+                                <span>Drive: </span>
+                                <span class="font-bold text-slate-800">${calculateEstimateDistanceText(stay, nextStay)}</span>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Render POIs List in Sidebar
+        function renderPoisList() {
+            const container = document.getElementById('poisList');
+            const searchQuery = (document.getElementById('poiSearchInput').value || '').toLowerCase();
+            
+            const filtered = poisData.filter(p => 
+                p.name.toLowerCase().includes(searchQuery) || 
+                (p.desc && p.desc.toLowerCase().includes(searchQuery))
+            );
+
+            document.getElementById('poiCount').textContent = poisData.length;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 bg-white rounded-xl border border-slate-200">No attractions match query.</div>`;
+                return;
+            }
+
+            let html = '';
+            filtered.forEach((poi) => {
+                html += `
+                    <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-sm hover:shadow-md transition flex items-start justify-between ${poi.active === false ? 'opacity-50' : ''}">
+                        <div class="flex items-start space-x-2.5">
+                            <span class="flex-none bg-teal-600 text-white font-bold text-[11px] w-6 h-6 rounded-full flex items-center justify-center shadow-sm">
+                                ${poi.num || '•'}
+                            </span>
+                            <div>
+                                <h3 class="font-bold text-xs text-slate-800 leading-tight">${escapeHtml(poi.name)}</h3>
+                                <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">${escapeHtml(poi.desc || '')}</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center space-x-1.5 flex-none ml-2">
+                            <button onclick="togglePoiActive('${poi.id}')" class="${poi.active !== false ? 'text-teal-600' : 'text-slate-300'} hover:opacity-80 p-1" title="Toggle Map Marker">
+                                <i class="fa-solid ${poi.active !== false ? 'fa-eye' : 'fa-eye-slash'}"></i>
+                            </button>
+                            <button onclick="flyToLocation(${poi.lat}, ${poi.lng})" class="text-slate-400 hover:text-teal-600 p-1" title="Fly to map pin">
+                                <i class="fa-solid fa-location-dot"></i>
+                            </button>
+                            <button onclick="deletePoi('${poi.id}')" class="text-slate-300 hover:text-rose-500 p-1" title="Delete POI">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // Render Quick Detours Chips
+        function renderQuickDetours() {
+            const container = document.getElementById('quickDetoursContainer');
+            let html = '';
+            POPULAR_DETOURS.forEach((d, idx) => {
+                html += `
+                    <button onclick="addQuickDetour(${idx})" class="bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-700 font-semibold px-2.5 py-1 rounded-lg text-[11px] border border-slate-200 transition text-left flex items-center space-x-1">
+                        <i class="fa-solid fa-plus text-[9px] text-teal-600"></i>
+                        <span>${escapeHtml(d.name)}</span>
+                    </button>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        // --- 8. MAP MARKERS & POPUPS ---
+        function renderMapMarkers() {
+            hotelMarkersLayerGroup.clearLayers();
+            poiMarkersLayerGroup.clearLayers();
+
+            // 1. Render Hotel / Stay Markers
+            staysData.forEach((stay) => {
+                const iconHtml = stay.isAirport 
+                    ? `<i class="fa-solid fa-plane"></i>` 
+                    : stay.code;
+
+                const customIcon = L.divIcon({
+                    className: 'custom-leaflet-marker',
+                    html: `<div class="hotel-marker-pin w-7 h-7">${iconHtml}</div>`,
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14]
+                });
+
+                const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${stay.lat},${stay.lng}`;
+
+                const popupHtml = `
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-rose-500 text-white font-extrabold text-[10px] px-1.5 py-0.5 rounded">
+                                ${stay.isAirport ? 'AIRPORT' : stay.code}
+                            </span>
+                            <h4 class="font-bold text-slate-900 text-sm leading-tight">${escapeHtml(stay.name)}</h4>
+                        </div>
+                        <p class="text-rose-600 font-semibold">${escapeHtml(stay.dates || '')}</p>
+                        <p class="text-slate-600 text-[11px]">${escapeHtml(stay.desc || '')}</p>
+                        <div class="pt-2 flex items-center justify-between border-t border-slate-100">
+                            <a href="${gmapsUrl}" target="_blank" rel="noopener" class="text-teal-600 font-bold hover:underline flex items-center space-x-1 text-[11px]">
+                                <span>Directions</span>
+                                <i class="fa-solid fa-up-right-from-square text-[9px]"></i>
+                            </a>
+                            <button onclick="deleteStay('${stay.id}')" class="text-rose-500 font-semibold hover:underline text-[11px]">
+                                Delete Pin
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                const marker = L.marker([stay.lat, stay.lng], { icon: customIcon }).bindPopup(popupHtml);
+                hotelMarkersLayerGroup.addLayer(marker);
+            });
+
+            // 2. Render POI Markers
+            poisData.forEach((poi) => {
+                if (poi.active === false) return;
+
+                const customIcon = L.divIcon({
+                    className: 'custom-leaflet-marker',
+                    html: `<div class="poi-marker-pin w-6 h-6">${poi.num || '•'}</div>`,
+                    iconSize: [24, 24],
+                    iconAnchor: [12, 12]
+                });
+
+                const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${poi.lat},${poi.lng}`;
+
+                const popupHtml = `
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-teal-600 text-white font-bold text-[10px] px-1.5 py-0.5 rounded">
+                                POI #${poi.num || ''}
+                            </span>
+                            <h4 class="font-bold text-slate-900 text-sm leading-tight">${escapeHtml(poi.name)}</h4>
+                        </div>
+                        <p class="text-slate-600 text-[11px]">${escapeHtml(poi.desc || '')}</p>
+                        <div class="pt-2 flex items-center justify-between border-t border-slate-100">
+                            <a href="${gmapsUrl}" target="_blank" rel="noopener" class="text-teal-600 font-bold hover:underline flex items-center space-x-1 text-[11px]">
+                                <span>Directions</span>
+                                <i class="fa-solid fa-up-right-from-square text-[9px]"></i>
+                            </a>
+                            <button onclick="deletePoi('${poi.id}')" class="text-rose-500 font-semibold hover:underline text-[11px]">
+                                Delete Pin
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                const marker = L.marker([poi.lat, poi.lng], { icon: customIcon }).bindPopup(popupHtml);
+                poiMarkersLayerGroup.addLayer(marker);
+            });
+        }
+
+        // --- 9. ROUTING ENGINE (OSRM PUBLIC DEMO SERVER + FALLBACK) ---
+        async function fetchAndRenderRoute() {
+            routePolylineLayerGroup.clearLayers();
+            routeLegMetrics = [];
+
+            if (staysData.length < 2) {
+                updateTopMetrics(0, 0);
+                return;
+            }
+
+            // Construct OSRM Coordinates (lng,lat format)
+            const coordsString = staysData.map(s => `${s.lng},${s.lat}`).join(';');
+            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordsString}?overview=full&geometries=geojson`;
+
+            try {
+                const response = await fetch(osrmUrl);
+                if (!response.ok) throw new Error("OSRM API response not ok");
+
+                const data = await response.json();
+                if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+                    const route = data.routes[0];
+                    const routeCoordinates = route.geometry.coordinates.map(c => [c[1], c[0]]);
+
+                    // Draw OSRM polyline
+                    const polyline = L.polyline(routeCoordinates, {
+                        color: '#0d9488',
+                        weight: 4,
+                        opacity: 0.85,
+                        dashArray: '8, 6'
+                    });
+                    routePolylineLayerGroup.addLayer(polyline);
+
+                    // Process Legs
+                    let totalMeters = route.distance;
+                    let totalSeconds = route.duration;
+
+                    updateTopMetrics(totalMeters / 1000, totalSeconds);
+
+                    if (route.legs && route.legs.length === staysData.length - 1) {
+                        for (let i = 0; i < route.legs.length; i++) {
+                            const leg = route.legs[i];
+                            const distKm = Math.round(leg.distance / 1000);
+                            const hours = Math.floor(leg.duration / 3600);
+                            const mins = Math.round((leg.duration % 3600) / 60);
+                            const timeStr = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+
+                            routeLegMetrics[i] = {
+                                distanceKm: distKm,
+                                distanceText: `${distKm} km`,
+                                durationText: timeStr,
+                                source: 'OSRM'
+                            };
+
+                            const legElement = document.getElementById(`leg-info-${i}`);
+                            if (legElement) {
+                                legElement.innerHTML = `
+                                    <i class="fa-solid fa-car text-teal-600"></i>
+                                    <span>Drive: </span>
+                                    <span class="font-bold text-slate-800">${distKm} km (${timeStr})</span>
+                                `;
+                            }
+                        }
+                    }
+                    return;
+                }
+            } catch (err) {
+                console.warn("OSRM public server offline or rate-limited. Falling back to realistic NZ haversine estimation.", err);
+            }
+
+            // FALLBACK: Realistic Direct Polyline & Haversine Distance
+            const coords = staysData.map(s => [s.lat, s.lng]);
+            const polyline = L.polyline(coords, {
+                color: '#f43f5e',
+                weight: 3,
+                opacity: 0.75,
+                dashArray: '6, 6'
+            });
+            routePolylineLayerGroup.addLayer(polyline);
+
+            let totalKm = 0;
+            for (let i = 0; i < staysData.length - 1; i++) {
+                const p1 = staysData[i];
+                const p2 = staysData[i + 1];
+                const km = calculateNZRoadDistance(p1.lat, p1.lng, p2.lat, p2.lng);
+                totalKm += km;
+
+                const roundedKm = Math.round(km);
+                const hours = Math.floor(km / 72);
+                const mins = Math.round(((km / 72) % 1) * 60);
+                const timeStr = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+
+                routeLegMetrics[i] = {
+                    distanceKm: roundedKm,
+                    distanceText: `~${roundedKm} km`,
+                    durationText: `~${timeStr}`,
+                    source: 'Estimated'
+                };
+
+                const legElement = document.getElementById(`leg-info-${i}`);
+                if (legElement) {
+                    legElement.innerHTML = `
+                        <i class="fa-solid fa-car text-rose-500"></i>
+                        <span>Est: </span>
+                        <span class="font-bold text-slate-800">~${roundedKm} km (${timeStr})</span>
+                    `;
+                }
+            }
+
+            const totalHours = totalKm / 72;
+            const totalSecs = totalHours * 3600;
+            updateTopMetrics(totalKm, totalSecs);
+        }
+
+        // --- 10. HELPER MATH & METRICS ---
+        function haversineDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Earth radius km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        }
+
+        function calculateNZRoadDistance(lat1, lon1, lat2, lon2) {
+            const straightKm = haversineDistance(lat1, lon1, lat2, lon2);
+            // NZ winding mountain highway multiplier factor (~1.35x)
+            return straightKm * 1.35;
+        }
+
+        function calculateEstimateDistanceText(p1, p2) {
+            const km = Math.round(calculateNZRoadDistance(p1.lat, p1.lng, p2.lat, p2.lng));
+            const hours = Math.floor(km / 72);
+            const mins = Math.round(((km / 72) % 1) * 60);
+            const timeStr = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+            return `~${km} km (${timeStr})`;
+        }
+
+        function updateTopMetrics(distKm = 0, durationSeconds = 0) {
+            document.getElementById('metricStays').textContent = staysData.length;
+            document.getElementById('metricPois').textContent = poisData.filter(p => p.active !== false).length;
+
+            if (distKm > 0) {
+                document.getElementById('metricDistance').textContent = `${Math.round(distKm)} km`;
+                const hrs = Math.floor(durationSeconds / 3600);
+                const mins = Math.round((durationSeconds % 3600) / 60);
+                document.getElementById('metricTime').textContent = `${hrs}h ${mins}m`;
+            } else {
+                document.getElementById('metricDistance').textContent = `0 km`;
+                document.getElementById('metricTime').textContent = `0h 0m`;
+            }
+        }
+
+        // --- 11. INTERACTIVE ACTIONS (REORDER, DELETE, ADD) ---
+        function moveStay(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= staysData.length) return;
+
+            const temp = staysData[index];
+            staysData[index] = staysData[targetIndex];
+            staysData[targetIndex] = temp;
+
+            renderAll();
+        }
+
+        function deleteStay(id) {
+            const index = staysData.findIndex(s => s.id === id);
+            if (index !== -1) {
+                lastDeletedItem = { type: 'stay', item: staysData[index], index: index };
+                staysData.splice(index, 1);
+                renderAll();
+                showUndoToast(`Stay "${lastDeletedItem.item.name}" deleted`);
+            }
+        }
+
+        function deletePoi(id) {
+            const index = poisData.findIndex(p => p.id === id);
+            if (index !== -1) {
+                lastDeletedItem = { type: 'poi', item: poisData[index], index: index };
+                poisData.splice(index, 1);
+                renderAll();
+                showUndoToast(`Attraction "${lastDeletedItem.item.name}" deleted`);
+            }
+        }
+
+        function undoLastDelete() {
+            if (!lastDeletedItem) return;
+
+            if (lastDeletedItem.type === 'stay') {
+                staysData.splice(lastDeletedItem.index, 0, lastDeletedItem.item);
+            } else if (lastDeletedItem.type === 'poi') {
+                poisData.splice(lastDeletedItem.index, 0, lastDeletedItem.item);
+            }
+
+            lastDeletedItem = null;
+            document.getElementById('undoToast').classList.add('hidden');
+            renderAll();
+            showToast("Item restored!");
+        }
+
+        function togglePoiActive(id) {
+            const poi = poisData.find(p => p.id === id);
+            if (poi) {
+                poi.active = poi.active === false ? true : false;
+                renderAll();
+            }
+        }
+
+        function toggleAllPoisVisibility() {
+            const anyActive = poisData.some(p => p.active !== false);
+            poisData.forEach(p => p.active = !anyActive);
+            renderAll();
+        }
+
+        function flyToLocation(lat, lng) {
+            map.flyTo([lat, lng], 12, { duration: 1.2 });
+        }
+
+        function fitMapBounds() {
+            const allCoords = [];
+            staysData.forEach(s => allCoords.push([s.lat, s.lng]));
+            poisData.forEach(p => {
+                if (p.active !== false) allCoords.push([p.lat, p.lng]);
+            });
+
+            if (allCoords.length > 0) {
+                const bounds = L.latLngBounds(allCoords);
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        // --- 12. DROP PIN & NOMINATIM SEARCH ---
+        function toggleDropPinMode(forceState) {
+            if (forceState !== undefined) {
+                isDropPinMode = forceState;
+            } else {
+                isDropPinMode = !isDropPinMode;
+            }
+
+            const banner = document.getElementById('dropPinBanner');
+            const mapContainer = document.getElementById('map');
+
+            if (isDropPinMode) {
+                banner.classList.remove('hidden');
+                mapContainer.classList.add('drop-pin-cursor');
+            } else {
+                banner.classList.add('hidden');
+                mapContainer.classList.remove('drop-pin-cursor');
+            }
+        }
+        function openAddPinModal(lat, lng, defaultName = '', defaultDesc = '', defaultCategory = 'stay') {
+            document.getElementById('modalLat').value = lat;
+            document.getElementById('modalLng').value = lng;
+            document.getElementById('modalCategory').value = defaultCategory;
+            document.getElementById('modalName').value = defaultName;
+            document.getElementById('modalDesc').value = defaultDesc;
+            document.getElementById('modalDates').value = '';
+
+            updateModalCategoryFields();
+            document.getElementById('addPinModal').classList.remove('hidden');
+        }
+
+        function closeAddPinModal() {
+            document.getElementById('addPinModal').classList.add('hidden');
+        }
+
+        function updateModalCategoryFields() {
+            const cat = document.getElementById('modalCategory').value;
+            const datesContainer = document.getElementById('modalDatesContainer');
+            if (cat === 'stay') {
+                datesContainer.classList.remove('hidden');
+            } else {
+                datesContainer.classList.add('hidden');
+            }
+        }
+
+        function handleModalSubmit(e) {
+            e.preventDefault();
+            const lat = parseFloat(document.getElementById('modalLat').value);
+            const lng = parseFloat(document.getElementById('modalLng').value);
+            const cat = document.getElementById('modalCategory').value;
+            const name = document.getElementById('modalName').value.trim();
+            const desc = document.getElementById('modalDesc').value.trim();
+            const dates = document.getElementById('modalDates').value.trim();
+
+            if (!name || isNaN(lat) || isNaN(lng)) return;
+
+            if (cat === 'stay') {
+                const newStay = {
+                    id: 'stay-' + Date.now(),
+                    code: 'H' + (staysData.length + 1),
+                    name: name,
+                    dates: dates || 'Custom Date',
+                    desc: desc,
+                    lat: lat,
+                    lng: lng
+                };
+                staysData.push(newStay);
+                switchTab('route');
+            } else {
+                const newPoi = {
+                    id: 'poi-' + Date.now(),
+                    num: poisData.length + 1,
+                    name: name,
+                    desc: desc,
+                    lat: lat,
+                    lng: lng,
+                    active: true
+                };
+                poisData.push(newPoi);
+                switchTab('pois');
+            }
+
+            closeAddPinModal();
+            renderAll();
+            flyToLocation(lat, lng);
+            showToast(`Added "${name}" to map!`);
+        }
+
+        // Search Nominatim Free API
+        async function searchNominatim() {
+            const query = document.getElementById('nominatimQuery').value.trim();
+            const resultsDiv = document.getElementById('nominatimResults');
+            if (!query) return;
+
+            resultsDiv.classList.remove('hidden');
+            resultsDiv.innerHTML = `<div class="text-xs text-slate-400 py-2 text-center"><i class="fa-solid fa-spinner fa-spin"></i> Searching OpenStreetMap...</div>`;
+
+            try {
+                const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=nz&limit=5&q=${encodeURIComponent(query)}`;
+                const response = await fetch(url, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error('Nominatim search failed');
+
+                const data = await response.json();
+                if (!Array.isArray(data) || data.length === 0) {
+                    lastNominatimResults = [];
+                    resultsDiv.innerHTML = `<div class="text-xs text-slate-400 py-2 text-center">No places found in New Zealand. Try dropping a pin.</div>`;
+                    return;
+                }
+
+                lastNominatimResults = data.slice(0, 5);
+                let html = '';
+                lastNominatimResults.forEach((item, idx) => {
+                    const cleanName = item.display_name.split(',')[0];
+                    html += `
+                        <div onclick="selectNominatimResult(${idx})" class="p-2 hover:bg-teal-50 rounded-lg cursor-pointer transition text-xs border-b border-slate-100 last:border-none">
+                            <div class="font-bold text-slate-800">${escapeHtml(cleanName)}</div>
+                            <div class="text-[10px] text-slate-500 truncate">${escapeHtml(item.display_name)}</div>
+                        </div>
+                    `;
+                });
+                resultsDiv.innerHTML = html;
+            } catch (err) {
+                console.error('Nominatim search error:', err);
+                resultsDiv.innerHTML = `<div class="text-xs text-rose-500 py-2 text-center">Search error. Try dropping a pin.</div>`;
+            }
+        }
+
+        // --- 14. SAVE / IMPORT FULL ITINERARY (.JSON) ---
+        function openSaveImportModal() {
+            document.getElementById('importErrorMsg').classList.add('hidden');
+            document.getElementById('importJsonTextarea').value = '';
+            document.getElementById('importJsonFileInput').value = '';
+            document.getElementById('saveImportModal').classList.remove('hidden');
+        }
+
+        function closeSaveImportModal() {
+            document.getElementById('saveImportModal').classList.add('hidden');
+        }
+
+        function buildItineraryPayload() {
+            return {
+                app: 'NZ South Island Road Trip Planner',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                basemapIndex: currentBasemapIndex,
+                stays: staysData,
+                pois: poisData
+            };
+        }
+
+        function exportItineraryJson() {
+            try {
+                const payload = buildItineraryPayload();
+                const jsonString = JSON.stringify(payload, null, 2);
+                const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+                const dateStamp = new Date().toISOString().slice(0, 10);
+                downloadBlob(blob, `NZ-Road-Trip-Itinerary-${dateStamp}.json`);
+                showToast('Full itinerary saved as .json file!');
+            } catch (err) {
+                console.error('JSON export failed:', err);
+                showToast('Error generating trip file.');
+            }
+        }
+
+        function copyItineraryJson() {
+            try {
+                const jsonString = JSON.stringify(buildItineraryPayload(), null, 2);
+                if (copyTextToClipboard(jsonString)) {
+                    showToast('Full itinerary JSON copied to clipboard!');
+                } else {
+                    showToast('Could not copy JSON automatically.');
+                }
+            } catch (err) {
+                console.error('JSON copy failed:', err);
+                showToast('Could not copy JSON automatically.');
+            }
+        }
+
+        function handleImportFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                applyImportedItinerary(e.target.result);
+            };
+            reader.onerror = function() {
+                showImportError('Could not read the selected file. Please try again.');
+            };
+            reader.readAsText(file);
+        }
+
+        function importItineraryFromTextarea() {
+            const rawText = (document.getElementById('importJsonTextarea').value || '').trim();
+            if (!rawText) {
+                showImportError('Please paste saved JSON data before importing.');
+                return;
+            }
+            applyImportedItinerary(rawText);
+        }
+
+        function showImportError(message) {
+            const errEl = document.getElementById('importErrorMsg');
+            errEl.textContent = message;
+            errEl.classList.remove('hidden');
+        }
+
+        function applyImportedItinerary(rawText) {
+            try {
+                const parsed = JSON.parse(rawText);
+                if (!parsed || !Array.isArray(parsed.stays) || !Array.isArray(parsed.pois)) {
+                    showImportError('Invalid itinerary format: file must contain "stays" and "pois" arrays.');
+                    return;
+                }
+
+                // Validate and normalize stays
+                const validStays = parsed.stays
+                    .filter(s => s && typeof s.name === 'string' && !isNaN(Number(s.lat)) && !isNaN(Number(s.lng)))
+                    .map((s, i) => ({
+                        id: s.id || `stay-imp-${Date.now()}-${i}`,
+                        code: s.code || (s.isAirport ? 'Airport' : `H${i + 1}`),
+                        name: s.name.trim(),
+                        dates: s.dates || '',
+                        desc: s.desc || '',
+                        lat: Number(s.lat),
+                        lng: Number(s.lng),
+                        isAirport: Boolean(s.isAirport)
+                    }));
+
+                // Validate and normalize POIs
+                const validPois = parsed.pois
+                    .filter(p => p && typeof p.name === 'string' && !isNaN(Number(p.lat)) && !isNaN(Number(p.lng)))
+                    .map((p, i) => ({
+                        id: p.id || `poi-imp-${Date.now()}-${i}`,
+                        num: i + 1,
+                        name: p.name.trim(),
+                        desc: p.desc || '',
+                        lat: Number(p.lat),
+                        lng: Number(p.lng),
+                        active: p.active !== false
+                    }));
+
+                if (validStays.length === 0 && validPois.length === 0) {
+                    showImportError('No valid stops or attractions with coordinates were found in this file.');
+                    return;
+                }
+
+                staysData = validStays;
+                poisData = validPois;
+                lastDeletedItem = null;
+
+                // Restore saved basemap if present and valid
+                if (typeof parsed.basemapIndex === 'number' && parsed.basemapIndex >= 0 && parsed.basemapIndex < TILE_PROVIDERS.length) {
+                    document.getElementById('basemapSelect').value = String(parsed.basemapIndex);
+                    applyBasemap(parsed.basemapIndex);
+                }
+
+                closeSaveImportModal();
+                renderAll();
+                fitMapBounds();
+                showToast(`Imported ${staysData.length} stays & ${poisData.length} attractions!`);
+            } catch (err) {
+                console.error('Import JSON error:', err);
+                showImportError('Could not parse JSON. Make sure you uploaded an unmodified .json file exported from this map.');
+            }
+        }
+
+        // --- 15. EXPORT TO GOOGLE SHEETS (2-TAB WORKBOOK & DIRECT TSV COPY) ---
+        function openGoogleSheetsModal() {
+            document.getElementById('googleSheetsModal').classList.remove('hidden');
+        }
+
+        function closeGoogleSheetsModal() {
+            document.getElementById('googleSheetsModal').classList.add('hidden');
+        }
+
+        function getLegMetricForIndex(legIdx) {
+            if (routeLegMetrics[legIdx]) {
+                return routeLegMetrics[legIdx];
+            }
+            if (legIdx >= 0 && legIdx < staysData.length - 1) {
+                const p1 = staysData[legIdx];
+                const p2 = staysData[legIdx + 1];
+                const km = calculateNZRoadDistance(p1.lat, p1.lng, p2.lat, p2.lng);
+                const roundedKm = Math.round(km);
+                const hours = Math.floor(km / 72);
+                const mins = Math.round(((km / 72) % 1) * 60);
+                const timeStr = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+                return {
+                    distanceKm: roundedKm,
+                    distanceText: `~${roundedKm} km`,
+                    durationText: `~${timeStr}`
+                };
+            }
+            return { distanceText: '', durationText: '' };
+        }
+
+        function findNearestStayName(lat, lng) {
+            const candidateStays = staysData.filter(s => !s.isAirport);
+            const pool = candidateStays.length > 0 ? candidateStays : staysData;
+            if (pool.length === 0) return '';
+
+            let nearest = pool[0];
+            let minDist = haversineDistance(lat, lng, nearest.lat, nearest.lng);
+            for (let i = 1; i < pool.length; i++) {
+                const d = haversineDistance(lat, lng, pool[i].lat, pool[i].lng);
+                if (d < minDist) {
+                    minDist = d;
+                    nearest = pool[i];
+                }
+            }
+            return `${nearest.code} - ${nearest.name}`;
+        }
+
+        function getRouteStaysRows() {
+            const header = [
+                'Stop #',
+                'Pin Code',
+                'Destination Name',
+                'Dates',
+                'Address & Notes',
+                'Drive Distance (from previous)',
+                'Est. Drive Time (from previous)',
+                'Latitude',
+                'Longitude',
+                'Google Maps Link'
+            ];
+
+            const rows = [header];
+            staysData.forEach((stay, idx) => {
+                let distText = 'Start';
+                let timeText = 'Start';
+                if (idx > 0) {
+                    const metric = getLegMetricForIndex(idx - 1);
+                    distText = metric.distanceText;
+                    timeText = metric.durationText;
+                }
+
+                rows.push([
+                    idx + 1,
+                    stay.code || '',
+                    stay.name || '',
+                    stay.dates || '',
+                    stay.desc || '',
+                    distText,
+                    timeText,
+                    Number(stay.lat).toFixed(5),
+                    Number(stay.lng).toFixed(5),
+                    `https://www.google.com/maps/search/?api=1&query=${stay.lat},${stay.lng}`
+                ]);
+            });
+
+            return rows;
+        }
+
+        function getStuffToDoRows() {
+            const header = [
+                'Pin #',
+                'Attraction Name',
+                'Description',
+                'Nearest Stay',
+                'Shown on Map',
+                'Latitude',
+                'Longitude',
+                'Google Maps Link'
+            ];
+
+            const rows = [header];
+            poisData.forEach((poi, idx) => {
+                rows.push([
+                    poi.num || idx + 1,
+                    poi.name || '',
+                    poi.desc || '',
+                    findNearestStayName(poi.lat, poi.lng),
+                    poi.active !== false ? 'Yes' : 'Hidden',
+                    Number(poi.lat).toFixed(5),
+                    Number(poi.lng).toFixed(5),
+                    `https://www.google.com/maps/search/?api=1&query=${poi.lat},${poi.lng}`
+                ]);
+            });
+
+            return rows;
+        }
+
+        function exportToGoogleSheetsXlsx() {
+            try {
+                const staysRows = getRouteStaysRows();
+                const poisRows = getStuffToDoRows();
+                const dateStamp = new Date().toISOString().slice(0, 10);
+
+                // Primary: SheetJS genuine 2-tab .xlsx file
+                if (typeof XLSX !== 'undefined') {
+                    const wb = XLSX.utils.book_new();
+
+                    const wsStays = XLSX.utils.aoa_to_sheet(staysRows);
+                    wsStays['!cols'] = [
+                        { wch: 8 }, { wch: 12 }, { wch: 30 }, { wch: 16 },
+                        { wch: 44 }, { wch: 24 }, { wch: 24 }, { wch: 12 },
+                        { wch: 12 }, { wch: 48 }
+                    ];
+                    XLSX.utils.book_append_sheet(wb, wsStays, 'Route & Stays');
+
+                    const wsPois = XLSX.utils.aoa_to_sheet(poisRows);
+                    wsPois['!cols'] = [
+                        { wch: 8 }, { wch: 34 }, { wch: 46 }, { wch: 30 },
+                        { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 48 }
+                    ];
+                    XLSX.utils.book_append_sheet(wb, wsPois, 'Stuff to Do');
+
+                    XLSX.writeFile(wb, `NZ-Road-Trip-Google-Sheets-${dateStamp}.xlsx`);
+                    showToast('2-Tab Google Sheets workbook (.xlsx) downloaded!');
+                    return;
+                }
+
+                // Fallback: Multi-tab SpreadsheetML (.xls) compatible with Google Sheets Import
+                downloadSpreadsheetMLFallback(staysRows, poisRows, dateStamp);
+                showToast('2-Tab workbook downloaded! Import via File > Import in Google Sheets.');
+            } catch (err) {
+                console.error('Google Sheets export error:', err);
+                showToast('Export failed. Try the Copy Tab buttons instead.');
+            }
+        }
+
+        function downloadSpreadsheetMLFallback(staysRows, poisRows, dateStamp) {
+            const buildXmlRows = (rows) => rows.map(row =>
+                '<Row>' + row.map(cell => {
+                    const isNum = typeof cell === 'number' && !isNaN(cell);
+                    const safeVal = escapeHtml(String(cell ?? ''));
+                    return `<Cell><Data ss:Type="${isNum ? 'Number' : 'String'}">${safeVal}</Data></Cell>`;
+                }).join('') + '</Row>'
+            ).join('');
+
+            const xml = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Worksheet ss:Name="Route &amp; Stays"><Table>${buildXmlRows(staysRows)}</Table></Worksheet>
+ <Worksheet ss:Name="Stuff to Do"><Table>${buildXmlRows(poisRows)}</Table></Worksheet>
+</Workbook>`;
+
+            const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+            downloadBlob(blob, `NZ-Road-Trip-Google-Sheets-${dateStamp}.xls`);
+        }
+
+        function copySheetTabTSV(tabType) {
+            try {
+                const rows = tabType === 'stays' ? getRouteStaysRows() : getStuffToDoRows();
+                const tsv = rows
+                    .map(row => row.map(cell => String(cell ?? '').replace(/\t|\r?\n/g, ' ')).join('\t'))
+                    .join('\n');
+
+                if (copyTextToClipboard(tsv)) {
+                    const label = tabType === 'stays' ? 'Tab 1 (Route & Stays)' : 'Tab 2 (Stuff to Do)';
+                    showToast(`${label} copied! Paste into cell A1 in Google Sheets.`);
+                } else {
+                    showToast('Could not copy table automatically.');
+                }
+            } catch (err) {
+                console.error('TSV copy failed:', err);
+                showToast('Could not copy table automatically.');
+            }
+        }
+
+        // --- 16. FILE & CLIPBOARD HELPERS ---
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function copyTextToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            const copied = document.execCommand('copy');
+            document.body.removeChild(textarea);
+            return copied;
+        }
+
+        function selectNominatimResult(idx) {
+            const item = lastNominatimResults[idx];
+            if (!item) return;
+            const cleanName = item.display_name.split(',')[0];
+            document.getElementById('nominatimResults').classList.add('hidden');
+            openAddPinModal(parseFloat(item.lat), parseFloat(item.lon), cleanName, item.display_name, 'poi');
+        }
+
+        function addQuickDetour(idx) {
+            const d = POPULAR_DETOURS[idx];
+            if (!d) return;
+            openAddPinModal(d.lat, d.lng, d.name, d.desc, 'poi');
+        }
+
+        // --- 13. SIDEBAR TABS & UTILITY HELPERS ---
+        function switchTab(tab) {
+            const btnRoute = document.getElementById('tabBtnRoute');
+            const btnPois = document.getElementById('tabBtnPois');
+            const btnAdd = document.getElementById('tabBtnAdd');
+
+            const contentRoute = document.getElementById('tabContentRoute');
+            const contentPois = document.getElementById('tabContentPois');
+            const contentAdd = document.getElementById('tabContentAdd');
+
+            [btnRoute, btnPois, btnAdd].forEach(b => {
+                b.className = "py-2 rounded-lg transition text-slate-500 hover:text-slate-800 flex items-center justify-center space-x-1";
+            });
+
+            [contentRoute, contentPois, contentAdd].forEach(c => c.classList.add('hidden'));
+
+            if (tab === 'route') {
+                btnRoute.className = "py-2 rounded-lg transition text-slate-800 bg-white shadow-sm flex items-center justify-center space-x-1 font-bold";
+                contentRoute.classList.remove('hidden');
+            } else if (tab === 'pois') {
+                btnPois.className = "py-2 rounded-lg transition text-slate-800 bg-white shadow-sm flex items-center justify-center space-x-1 font-bold";
+                contentPois.classList.remove('hidden');
+                renderPoisList();
+            } else if (tab === 'add') {
+                btnAdd.className = "py-2 rounded-lg transition text-slate-800 bg-white shadow-sm flex items-center justify-center space-x-1 font-bold";
+                contentAdd.classList.remove('hidden');
+            }
+        }
+
+        function toggleLayerGroup(group) {
+            if (group === 'hotels') {
+                const chk = document.getElementById('chkShowHotels').checked;
+                if (chk) map.addLayer(hotelMarkersLayerGroup);
+                else map.removeLayer(hotelMarkersLayerGroup);
+            } else if (group === 'pois') {
+                const chk = document.getElementById('chkShowPois').checked;
+                if (chk) map.addLayer(poiMarkersLayerGroup);
+                else map.removeLayer(poiMarkersLayerGroup);
+            } else if (group === 'route') {
+                const chk = document.getElementById('chkShowRoute').checked;
+                if (chk) map.addLayer(routePolylineLayerGroup);
+                else map.removeLayer(routePolylineLayerGroup);
+            }
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('-translate-x-full');
+        }
+
+        function copyItinerary() {
+            let text = `NEW ZEALAND SOUTH ISLAND ROAD TRIP (Jan 25 – Feb 5, 2027)\n`;
+            text += `William & Elise • ${staysData.length} Stays, ${poisData.length} Attractions\n`;
+            text += `==============================================\n\n`;
+            text += `STAYS & ROUTE:\n`;
+            staysData.forEach((s, idx) => {
+                text += `${idx + 1}. [${s.code}] ${s.name} (${s.dates})\n   ${s.desc}\n`;
+            });
+            text += `\nATTRACTIONS & POIS:\n`;
+            poisData.forEach((p, idx) => {
+                text += `${idx + 1}. ${p.name} - ${p.desc}\n`;
+            });
+
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.focus();
+                textarea.select();
+                const copied = document.execCommand('copy');
+                document.body.removeChild(textarea);
+                if (copied) {
+                    showToast('Itinerary copied to clipboard!');
+                } else {
+                    showToast('Could not copy itinerary automatically.');
+                }
+            } catch (err) {
+                console.error('Clipboard copy failed:', err);
+                showToast('Could not copy itinerary automatically.');
+            }
+        }
+
+        function showToast(msg, isUndo = false) {
+            const toast = document.getElementById('undoToast');
+            const icon = document.getElementById('toastIcon');
+            const undoBtn = document.getElementById('toastUndoBtn');
+
+            document.getElementById('toastMessage').textContent = msg;
+            if (isUndo) {
+                icon.className = 'fa-solid fa-trash text-rose-400';
+                undoBtn.classList.remove('hidden');
+            } else {
+                icon.className = 'fa-solid fa-circle-check text-teal-400';
+                undoBtn.classList.add('hidden');
+            }
+
+            toast.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, isUndo ? 6000 : 3500);
+        }
+
+        function showUndoToast(msg) {
+            showToast(msg, true);
+        }
+
+        function escapeHtml(str) {
+            return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
